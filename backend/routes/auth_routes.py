@@ -8,6 +8,14 @@ from backend.auth.auth_service import validate_patient_registration, validate_do
 
 auth_bp = Blueprint("auth_bp", __name__, url_prefix="/api/auth")
 
+def _sanitize(record):
+    if isinstance(record, dict):
+        cleaned = dict(record)
+        cleaned.pop("password_hash", None)
+        return cleaned
+    return record
+
+
 @auth_bp.route("/patient/register", methods=["POST"])
 def patient_register():
     data = request.get_json() or {}
@@ -26,8 +34,10 @@ def patient_register():
             password=data.get("password", ""),
             email=data.get("email", "")
         )
-        patient = db.get_patient_by_id(patient_id)
+        patient = _sanitize(db.get_patient_by_id(patient_id))
         return jsonify({"success": True, "patient_id": patient_id, "patient": patient}), 201
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 409
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
@@ -44,7 +54,7 @@ def patient_login():
     if not patient:
         return jsonify({"success": False, "error": "Invalid phone number or password."}), 401
 
-    return jsonify({"success": True, "patient": patient}), 200
+    return jsonify({"success": True, "patient": _sanitize(patient)}), 200
 
 @auth_bp.route("/doctor/register", methods=["POST"])
 def doctor_register():
@@ -64,8 +74,10 @@ def doctor_register():
             license_number=data.get("license_number", ""),
             preferred_language=data.get("preferred_language", "English")
         )
-        doctor = db.get_doctor_by_id(doctor_id)
+        doctor = _sanitize(db.get_doctor_by_id(doctor_id))
         return jsonify({"success": True, "doctor_id": doctor_id, "doctor": doctor}), 201
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 409
     except Exception as e:
         return jsonify({"success": False, "error": str(e)}), 500
 
@@ -82,4 +94,4 @@ def doctor_login():
     if not doctor:
         return jsonify({"success": False, "error": "Invalid credentials."}), 401
 
-    return jsonify({"success": True, "doctor": doctor}), 200
+    return jsonify({"success": True, "doctor": _sanitize(doctor)}), 200

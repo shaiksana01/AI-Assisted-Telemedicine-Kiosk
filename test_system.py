@@ -50,6 +50,7 @@ def test_multilingual_loader():
 def test_flask_web_pages():
     print("--- 7. Testing Browser-Based Flask Web Application Pages & Flows ---")
     import app as main_app
+    main_app.app.testing = True
     client = main_app.app.test_client()
 
     # 1. Home, About, Help

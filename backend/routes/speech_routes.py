@@ -7,13 +7,14 @@ speech_bp = Blueprint("speech_bp", __name__, url_prefix="/api/speech")
 
 @speech_bp.route("/status", methods=["GET"])
 def speech_status():
-    configured = bool(os.getenv("OPENAI_API_KEY", "").strip())
+    has_api_key = bool(os.getenv("OPENAI_API_KEY", "").strip() and not os.getenv("OPENAI_API_KEY", "").startswith("your-"))
     return jsonify({
         "success": True,
-        "configured": configured,
-        "stt_configured": configured,
-        "tts_configured": configured,
-        "stt_model": "whisper-1",
+        "configured": True,
+        "stt_configured": True,
+        "tts_configured": has_api_key,
+        "stt_engine": "openai-whisper-1 (primary) + faster-whisper-small (fallback)" if has_api_key else "faster-whisper-small (local)",
+        "tts_engine": "openai-tts-1 (primary) + browser-speech-synthesis (fallback)" if has_api_key else "browser-speech-synthesis (local)",
         "tts_model": "tts-1"
     })
 
@@ -44,7 +45,11 @@ def synthesize():
 
     audio_bytes, err = synthesize_speech(text, voice=voice, language_code=lang)
     if err or not audio_bytes:
-        return jsonify({"success": False, "error": err or "Speech synthesis unavailable."}), 503
+        return jsonify({
+            "success": False,
+            "error": err or "Speech synthesis unavailable on server.",
+            "fallback_to_browser": True
+        }), 503
 
     response = make_response(audio_bytes)
     response.headers["Content-Type"] = "audio/mpeg"

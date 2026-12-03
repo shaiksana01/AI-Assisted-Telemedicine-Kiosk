@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Select Language / भाषा चुनें - AI Telemedicine Kiosk{% endblock %}
+
+{% block content %}
+<div class="kiosk-language-screen">
+    <div class="text-center" style="margin-bottom: 32px;">
+        <h1 class="hero-title" style="font-size: 2.2rem; margin-bottom: 8px;">
+            🌐 {{ get_text('lang_title', current_lang) }}
+        </h1>
+        <p class="hero-subtitle" style="font-size: 1.15rem; color: #475569;">
+            {{ get_text('lang_desc', current_lang) }}
+        </p>
+    </div>
+
+    <div class="language-grid">
+        <!-- English Card -->
+        <form method="POST" action="{{ url_for('set_language') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="language" value="English">
+            <button type="submit" class="card lang-touch-card {% if current_lang == 'English' %}active-lang{% endif %}">
+                <div class="lang-flag">🇬🇧</div>
+                <div class="lang-title-text">English</div>
+                <div class="lang-subtext">AI-Assisted Telemedicine Kiosk</div>
+                <div class="lang-audio-badge">🔊 "Welcome to the Kiosk"</div>
+            </button>
+        </form>
+
+        <!-- Hindi Card -->
+        <form method="POST" action="{{ url_for('set_language') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="language" value="Hindi">
+            <button type="submit" class="card lang-touch-card {% if current_lang == 'Hindi' %}active-lang{% endif %}">
+                <div class="lang-flag">🇮🇳</div>
+                <div class="lang-title-text">हिंदी (Hindi)</div>
+                <div class="lang-subtext">एआई-सहायक टेलीमेडिसिन कियोस्क</div>
+                <div class="lang-audio-badge">🔊 "कियोस्क में आपका स्वागत है"</div>
+            </button>
+        </form>
+
+        <!-- Kannada Card -->
+        <form method="POST" action="{{ url_for('set_language') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="language" value="Kannada">
+            <button type="submit" class="card lang-touch-card {% if current_lang == 'Kannada' %}active-lang{% endif %}">
+                <div class="lang-flag">🇮🇳</div>
+                <div class="lang-title-text">ಕನ್ನಡ (Kannada)</div>
+                <div class="lang-subtext">ಎಐ-ಸಹಾಯಿತ ಟೆಲಿಮೆಡಿಸಿನ್ ಕಿಯೋಸ್ಕ್</div>
+                <div class="lang-audio-badge">🔊 "ಕಿಯೋಸ್ಕ್‌ಗೆ ಸುಸ್ವಾಗತ"</div>
+            </button>
+        </form>
+
+        <!-- Telugu Card -->
+        <form method="POST" action="{{ url_for('set_language') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="language" value="Telugu">
+            <button type="submit" class="card lang-touch-card {% if current_lang == 'Telugu' %}active-lang{% endif %}">
+                <div class="lang-flag">🇮🇳</div>
+                <div class="lang-title-text">తెలుగు (Telugu)</div>
+                <div class="lang-subtext">AI-సహాయక టెలిమెడిసిన్ కియోస్క్</div>
+                <div class="lang-audio-badge">🔊 "కియోస్క్‌కి స్వాగతం"</div>
+            </button>
+        </form>
+    </div>
+
+    <div class="text-center" style="margin-top: 36px;">
+        <a href="{{ url_for('index') }}" class="btn btn-secondary" style="font-size: 1.05rem; padding: 12px 28px;">
+            {{ get_text('lang_btn_continue', current_lang) }}
+        </a>
+    </div>
+</div>
+{% endblock %}

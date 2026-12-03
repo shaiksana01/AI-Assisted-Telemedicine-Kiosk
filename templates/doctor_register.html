@@ -10,6 +10,7 @@
         </h2>
 
         <form method="POST" action="{{ url_for('doctor_register') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="form-group">
                 <label for="full_name">{{ get_text('lbl_full_name', current_lang) }} *</label>
                 <input type="text" id="full_name" name="full_name" class="form-control" placeholder="Dr. Suresh Rao" required>

@@ -15,12 +15,25 @@
                 <strong>Token:</strong> <code>{{ consultation.consultation_id }}</code>
             </div>
         </div>
-        <div>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
             <span class="badge badge-{{ 'low' if consultation.triage_priority == 'Low Priority' else ('moderate' if consultation.triage_priority == 'Moderate Priority' else ('high' if consultation.triage_priority == 'High Priority' else 'urgent')) }}" style="font-size: 1rem; padding: 6px 14px;">
                 {{ consultation.triage_priority }}
             </span>
+            <a href="{{ url_for('health_record', patient_id=patient.patient_id) }}" class="btn btn-secondary btn-sm">
+                📋 View Patient EHR
+            </a>
+            <a href="{{ url_for('doctor_dashboard') }}" class="btn btn-secondary btn-sm">
+                ← Dashboard
+            </a>
         </div>
     </div>
+    {% if consultation.detected_symptoms %}
+    <div style="margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border-color); font-size: 0.88rem; color: #334155;">
+        <strong>Preliminary AI Triage Markers:</strong> {{ consultation.detected_symptoms }}
+        &nbsp;|&nbsp; <strong>Confidence:</strong> {{ ((consultation.triage_confidence or 0.85) * 100)|round|int }}%
+        <span style="color: #64748b; margin-left: 8px;">(Decision support only — physician clinical judgment applies)</span>
+    </div>
+    {% endif %}
 </div>
 
 <!-- Live WebRTC Feed -->
@@ -57,6 +70,7 @@
         <button type="button" class="btn btn-secondary btn-sm" id="btnMuteAudio" onclick="toggleMuteAudio()">🎙️ Mute</button>
         <button type="button" class="btn btn-secondary btn-sm" id="btnMuteVideo" onclick="toggleMuteVideo()">📹 Video Off</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="startPeerCall('{{ consultation.consultation_id }}', 'doctor')">📞 Call Patient Kiosk</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="endCall('{{ consultation.consultation_id }}', 'doctor')">🔴 End Call</button>
     </div>
 </div>
 
@@ -64,6 +78,7 @@
 <div class="card" style="margin-bottom: 24px;">
     <h3 style="margin-bottom: 16px;">📝 Clinical Examination & Observations</h3>
     <form method="POST" action="{{ url_for('save_consultation_notes', consultation_id=consultation.consultation_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div class="form-group">
             <label for="chief_complaint">Chief Complaint</label>
             <input type="text" id="chief_complaint" name="chief_complaint" class="form-control" value="{{ consultation.symptoms_text }}" required>
@@ -93,29 +108,37 @@
 
 <!-- Digital Prescription Builder -->
 <div class="card">
-    <h3 style="margin-bottom: 16px;">💊 Digital Prescription Builder</h3>
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;">
+        <h3>💊 Digital Prescription Builder</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="addMedicineRow()">
+            ➕ Add Medicine
+        </button>
+    </div>
 
     <!-- Dynamic Medicine Items Form -->
     <form method="POST" action="{{ url_for('save_prescription', consultation_id=consultation.consultation_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         <div id="medicineRowsContainer">
-            <div class="form-row" style="margin-bottom: 10px;">
-                <div class="form-group">
-                    <label>Medicine Name</label>
-                    <input type="text" name="medicine_name[]" class="form-control" value="Paracetamol 650mg" required>
+            <div class="medicine-item-row" style="border: 1px solid var(--border-color); border-radius: 6px; padding: 14px; margin-bottom: 14px; background: #f8fafc;">
+                <div class="form-row" style="margin-bottom: 10px;">
+                    <div class="form-group">
+                        <label>Medicine Name</label>
+                        <input type="text" name="medicine_name[]" class="form-control" value="Paracetamol 650mg" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Dosage</label>
+                        <input type="text" name="dosage[]" class="form-control" value="1 tablet" required>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>Dosage</label>
-                    <input type="text" name="dosage[]" class="form-control" value="1 tablet" required>
-                </div>
-            </div>
-            <div class="form-row" style="margin-bottom: 16px;">
-                <div class="form-group">
-                    <label>Frequency</label>
-                    <input type="text" name="frequency[]" class="form-control" value="Twice daily after food" required>
-                </div>
-                <div class="form-group">
-                    <label>Duration</label>
-                    <input type="text" name="duration[]" class="form-control" value="3 days" required>
+                <div class="form-row" style="margin-bottom: 0;">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Frequency</label>
+                        <input type="text" name="frequency[]" class="form-control" value="Twice daily after food" required>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label>Duration</label>
+                        <input type="text" name="duration[]" class="form-control" value="3 days" required>
+                    </div>
                 </div>
             </div>
         </div>
@@ -135,6 +158,40 @@
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/webrtc.js') }}"></script>
 <script>
+    function addMedicineRow() {
+        const container = document.getElementById("medicineRowsContainer");
+        if (!container) return;
+        const row = document.createElement("div");
+        row.className = "medicine-item-row";
+        row.style.cssText = "border: 1px solid var(--border-color); border-radius: 6px; padding: 14px; margin-bottom: 14px; background: #f8fafc;";
+        row.innerHTML = `
+            <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
+                <button type="button" class="btn btn-secondary btn-sm" style="color: #dc2626;" onclick="this.closest('.medicine-item-row').remove()">✕ Remove</button>
+            </div>
+            <div class="form-row" style="margin-bottom: 10px;">
+                <div class="form-group">
+                    <label>Medicine Name</label>
+                    <input type="text" name="medicine_name[]" class="form-control" placeholder="e.g. Cetirizine 10mg" required>
+                </div>
+                <div class="form-group">
+                    <label>Dosage</label>
+                    <input type="text" name="dosage[]" class="form-control" value="1 tablet" required>
+                </div>
+            </div>
+            <div class="form-row" style="margin-bottom: 0;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>Frequency</label>
+                    <input type="text" name="frequency[]" class="form-control" value="Once daily at night" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>Duration</label>
+                    <input type="text" name="duration[]" class="form-control" value="5 days" required>
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         initWebRTC("{{ consultation.consultation_id }}", "doctor", "Dr. {{ doctor.full_name }}");
     });

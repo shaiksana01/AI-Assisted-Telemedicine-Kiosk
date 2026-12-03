@@ -2,10 +2,35 @@
 WebRTC Signaling REST API endpoints for peer-to-peer audio/video consultations.
 """
 
+import os
 from flask import Blueprint, request, jsonify
 from backend.webrtc.signaling import signaling_manager
 
 webrtc_bp = Blueprint("webrtc_bp", __name__, url_prefix="/api/webrtc")
+
+@webrtc_bp.route("/config", methods=["GET"])
+def get_webrtc_config():
+    """Return dynamically configured STUN/TURN ICE server configuration."""
+    stun_url = os.getenv("STUN_SERVER", "stun:stun.l.google.com:19302").strip()
+    ice_servers = [{"urls": stun_url}]
+    
+    # Optional STUN fallback
+    ice_servers.append({"urls": "stun:stun1.l.google.com:19302"})
+
+    # Optional TURN server from env
+    turn_server = os.getenv("TURN_SERVER", "").strip()
+    turn_user = os.getenv("TURN_USERNAME", "").strip()
+    turn_pwd = os.getenv("TURN_PASSWORD", "").strip()
+
+    if turn_server:
+        turn_entry = {"urls": turn_server}
+        if turn_user:
+            turn_entry["username"] = turn_user
+        if turn_pwd:
+            turn_entry["credential"] = turn_pwd
+        ice_servers.append(turn_entry)
+
+    return jsonify({"success": True, "iceServers": ice_servers}), 200
 
 @webrtc_bp.route("/room/<room_id>", methods=["GET"])
 def get_room_state(room_id):

@@ -71,14 +71,68 @@ function getSupportedMimeType() {
     return { mime: "", ext: "wav" };
 }
 
-async function toggleVoiceRecording(lang = "en") {
+function applyTranscribedSymptoms(transcript, sourceLabel = "Whisper") {
     const symptomArea = document.getElementById("symptom_text");
+    const inputMethodEl = document.getElementById("input_method");
+    if (symptomArea) {
+        symptomArea.value = transcript;
+    }
+    if (inputMethodEl) {
+        inputMethodEl.value = "voice";
+    }
+    const confirmCard = document.getElementById("transcriptConfirmationCard");
+    const confirmText = document.getElementById("confirmedTranscriptText");
+    if (confirmCard && confirmText) {
+        confirmText.innerText = transcript;
+        confirmCard.style.display = "block";
+        confirmCard.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    setVoiceUIState("success", `✓ Transcription complete (${sourceLabel}). Please review and confirm your symptoms below before proceeding.`);
+}
 
+function startWebSpeechFallback(lang = "en", onFailure = null) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        if (onFailure) onFailure("Voice transcription unavailable. Please type your symptoms.");
+        return false;
+    }
+
+    const localeMap = {
+        "en": "en-IN",
+        "hi": "hi-IN",
+        "kn": "kn-IN",
+        "te": "te-IN"
+    };
+    const recognition = new SpeechRecognition();
+    recognition.lang = localeMap[lang] || "en-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    setVoiceUIState("recording", "🎙️ Listening via Browser Web Speech API... Speak clearly now.");
+    recognition.onresult = (event) => {
+        const transcript = (event.results[0] && event.results[0][0] && event.results[0][0].transcript || "").trim();
+        if (transcript) {
+            applyTranscribedSymptoms(transcript, "Web Speech API");
+        } else {
+            setVoiceUIState("error", "", "⚠️ No speech detected. Please try again or enter symptoms using text.");
+        }
+    };
+    recognition.onerror = (event) => {
+        setVoiceUIState("error", "", `⚠️ Voice recognition error (${event.error}). Please type your symptoms below.`);
+    };
+    recognition.start();
+    return true;
+}
+
+async function toggleVoiceRecording(lang = "en") {
     if (!isRecording) {
-        // 1. Check browser support
+        // 1. Check browser support (fallback to Web Speech API if MediaRecorder unavailable)
         const supported = getSupportedMimeType();
-        if (!supported) {
-            setVoiceUIState("error", "", "Voice recording is not supported in this browser. Please use a modern browser or enter symptoms using text.");
+        if (!supported || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            const started = startWebSpeechFallback(lang, (msg) => setVoiceUIState("error", "", msg));
+            if (!started) {
+                setVoiceUIState("error", "", "Voice recording is not supported in this browser. Please enter symptoms using text.");
+            }
             return;
         }
         recordedMimeType = supported.mime;
@@ -122,18 +176,25 @@ async function toggleVoiceRecording(lang = "en") {
                     
                     const transcript = data.transcript || data.text;
                     if (data.success && transcript) {
-                        if (symptomArea) {
-                            symptomArea.value = transcript;
-                            symptomArea.focus();
-                        }
-                        setVoiceUIState("success", "✓ Transcription complete. Please review and edit your symptoms below before proceeding.");
+                        applyTranscribedSymptoms(transcript, data.engine || "Whisper");
                     } else {
-                        const errMsg = data.error || "Unable to transcribe audio. Please try again or enter symptoms using text.";
-                        setVoiceUIState("error", "", "⚠️ " + errMsg);
+                        const started = startWebSpeechFallback(lang, () => {
+                            const errMsg = data.error || "Unable to transcribe audio. Please try again or enter symptoms using text.";
+                            setVoiceUIState("error", "", "⚠️ " + errMsg);
+                        });
+                        if (!started) {
+                            const errMsg = data.error || "Unable to transcribe audio. Please try again or enter symptoms using text.";
+                            setVoiceUIState("error", "", "⚠️ " + errMsg);
+                        }
                     }
                 } catch (err) {
                     console.error("Transcription network error:", err);
-                    setVoiceUIState("error", "", "⚠️ Audio transcription service is currently unavailable. Please enter symptoms using text.");
+                    const started = startWebSpeechFallback(lang, () => {
+                        setVoiceUIState("error", "", "⚠️ Audio transcription service is currently unavailable. Please enter symptoms using text.");
+                    });
+                    if (!started) {
+                        setVoiceUIState("error", "", "⚠️ Audio transcription service is currently unavailable. Please enter symptoms using text.");
+                    }
                 }
             };
 

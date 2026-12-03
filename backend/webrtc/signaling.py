@@ -39,6 +39,9 @@ class WebRTCSignalingManager:
     def set_offer(self, room_id: str, offer_sdp: Dict[str, Any]) -> bool:
         room = self.get_or_create_room(room_id)
         room["offer"] = offer_sdp
+        # Clear stale answer and ICE candidates when initiating a fresh call offer
+        room["answer"] = None
+        room["candidates"] = {"patient": [], "doctor": []}
         room["updated_at"] = time.time()
         room["status"] = "offer_sent"
         return True

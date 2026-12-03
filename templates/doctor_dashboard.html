@@ -13,7 +13,13 @@
                 <strong>ID:</strong> <code>{{ doctor.doctor_id }}</code>
             </div>
         </div>
-        <div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="{{ url_for('doctor_profile') }}" class="btn btn-secondary btn-sm" style="width: auto;">
+                👤 My Profile
+            </a>
+            <a href="{{ url_for('export_timing_csv') }}" class="btn btn-primary btn-sm" style="width: auto;">
+                📥 Export Timing CSV
+            </a>
             <a href="{{ url_for('logout') }}" class="btn btn-secondary btn-sm" style="width: auto;">Logout</a>
         </div>
     </div>
@@ -43,11 +49,13 @@
 <div class="tabs-wrapper card">
     <div class="tabs-nav">
         <button type="button" class="tab-btn active" data-tab="tabWaiting">{{ get_text('doc_queue_tab', current_lang) }} ({{ waiting_consultations|length }})</button>
+        <button type="button" class="tab-btn" data-tab="tabAppointments">📅 Appointments ({{ appointments|length if appointments else 0 }})</button>
         <button type="button" class="tab-btn" data-tab="tabCompleted">{{ get_text('doc_completed_tab', current_lang) }} ({{ completed_consultations|length }})</button>
         <button type="button" class="tab-btn" data-tab="tabModel">{{ get_text('doc_model_tab', current_lang) }}</button>
+        <button type="button" class="tab-btn" data-tab="tabTiming">⏱️ Pilot Timing & Export</button>
     </div>
 
-    <!-- Tab 1: Waiting Queue -->
+    <!-- Tab 1: Waiting Queue (Strictly Ordered by Triage Urgency) -->
     <div class="tab-content active" id="tabWaiting">
         {% if not waiting_consultations %}
             <div class="alert alert-info">No patients currently waiting in the queue.</div>
@@ -87,7 +95,67 @@
         {% endif %}
     </div>
 
-    <!-- Tab 2: Completed Consultations -->
+    <!-- Tab 2: Scheduled Appointments -->
+    <div class="tab-content" id="tabAppointments">
+        {% if not appointments %}
+            <div class="alert alert-info">No scheduled appointments found.</div>
+        {% else %}
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Patient</th>
+                        <th>Date & Time</th>
+                        <th>Mode</th>
+                        <th>Reason</th>
+                        <th>Status</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for appt in appointments %}
+                    <tr>
+                        <td><code>{{ appt.appointment_id }}</code></td>
+                        <td><strong>{{ appt.patient_name }}</strong><br><span style="font-size: 0.8rem; color: #64748b;">{{ appt.patient_phone }}</span></td>
+                        <td>{{ appt.appointment_date }}<br><span style="font-size: 0.82rem; color: #475569;">{{ appt.appointment_time }}</span></td>
+                        <td>{{ appt.consultation_mode }}</td>
+                        <td style="max-width: 220px;">{{ appt.reason or 'General Checkup' }}</td>
+                        <td>
+                            <span class="badge badge-{{ 'low' if appt.status in ['Confirmed', 'Completed'] else ('urgent' if appt.status == 'Cancelled' else 'moderate') }}">
+                                {{ appt.status }}
+                            </span>
+                        </td>
+                        <td>
+                            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                                {% if appt.status == 'Scheduled' %}
+                                <form method="POST" action="{{ url_for('update_doctor_appointment_status', appointment_id=appt.appointment_id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <input type="hidden" name="status" value="Confirmed">
+                                    <button type="submit" class="btn btn-primary btn-sm">Confirm</button>
+                                </form>
+                                {% endif %}
+                                {% if appt.status in ['Scheduled', 'Confirmed'] %}
+                                <form method="POST" action="{{ url_for('update_doctor_appointment_status', appointment_id=appt.appointment_id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <input type="hidden" name="status" value="Completed">
+                                    <button type="submit" class="btn btn-secondary btn-sm">Complete</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('update_doctor_appointment_status', appointment_id=appt.appointment_id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                                    <input type="hidden" name="status" value="Cancelled">
+                                    <button type="submit" class="btn btn-secondary btn-sm" style="color: #dc2626;">Cancel</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        {% endif %}
+    </div>
+
+    <!-- Tab 3: Completed Consultations -->
     <div class="tab-content" id="tabCompleted">
         {% if not completed_consultations %}
             <div class="alert alert-info">No completed consultations yet.</div>
@@ -123,24 +191,106 @@
         {% endif %}
     </div>
 
-    <!-- Tab 3: Model Metrics -->
+    <!-- Tab 4: Model Metrics (Computed Reproducible Metrics) -->
     <div class="tab-content" id="tabModel">
-        <h3 style="margin-bottom: 12px;">📊 Supervised Random Forest Model Evaluation</h3>
+        <h3 style="margin-bottom: 12px;">📊 Supervised ML Triage Evaluation ({{ model_metrics.selected_production_model|default('Logistic Regression & Random Forest Benchmark') }})</h3>
         <p style="color: #64748b; font-size: 0.9rem; margin-bottom: 16px;">
-            The care-priority classifier is trained on 16 clinical vectors without hardcoded assumptions.
+            The triage decision-support classifier is benchmarked across Logistic Regression, Random Forest, and Gradient Boosting on 16 clinical vectors without hardcoded assumptions.
         </p>
+
+        {% if model_metrics and model_metrics.headline_repeated_cv_metrics %}
+        {% set cv = model_metrics.headline_repeated_cv_metrics %}
+        <div class="choice-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 20px;">
+            <div class="card" style="padding: 14px; background: #f8fafc; text-align: center;">
+                <div style="font-size: 1.4rem; font-weight: 800; color: #2563eb;">
+                    {{ (cv.accuracy_mean * 100)|round(2) }}% ± {{ (cv.accuracy_std * 100)|round(2) }}%
+                </div>
+                <div style="font-size: 0.82rem; color: #64748b;">Repeated 5-Fold CV Accuracy (50 Folds)</div>
+            </div>
+            <div class="card" style="padding: 14px; background: #f8fafc; text-align: center;">
+                <div style="font-size: 1.4rem; font-weight: 800; color: #16a34a;">
+                    {{ (cv.weighted_f1_mean * 100)|round(2) }}% ± {{ (cv.weighted_f1_std * 100)|round(2) }}%
+                </div>
+                <div style="font-size: 0.82rem; color: #64748b;">Headline Weighted F1-Score</div>
+            </div>
+            <div class="card" style="padding: 14px; background: #f8fafc; text-align: center;">
+                <div style="font-size: 1.4rem; font-weight: 800; color: #9333ea;">
+                    {{ (cv.macro_f1_mean * 100)|round(2) }}% ± {{ (cv.macro_f1_std * 100)|round(2) }}%
+                </div>
+                <div style="font-size: 0.82rem; color: #64748b;">Headline Macro F1-Score</div>
+            </div>
+        </div>
 
         <div class="form-row" style="margin-bottom: 16px;">
             <div class="card" style="padding: 12px; background: #f8fafc;">
-                <strong>Holdout Test Accuracy:</strong> 100.0%
+                <strong>Dataset Sample Size:</strong> {{ model_metrics.dataset_metadata.total_samples }} prototype samples
             </div>
             <div class="card" style="padding: 12px; background: #f8fafc;">
-                <strong>Cross-Validation Accuracy:</strong> 96.67% ± 4.71%
+                <strong>Secondary Holdout (80/20):</strong> Test N={{ model_metrics.secondary_holdout_metrics.test_samples }}, Accuracy={{ (model_metrics.secondary_holdout_metrics.accuracy * 100)|round(2) }}%
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-info">Evaluation metrics file not found. Run <code>python ml/train_model.py</code> to regenerate.</div>
+        {% endif %}
+
+        <div class="alert alert-info" style="font-size: 0.88rem;">
+            <strong>Mandatory Safety Override:</strong> Cardiopulmonary and critical neurological red flags (chest pain, breathing difficulty, loss of consciousness, severe bleeding) trigger an automatic safety override guaranteeing urgent clinical queue priority regardless of ML model prediction.
+        </div>
+    </div>
+
+    <!-- Tab 4: Pilot Timing Analytics & Export (Requirement G) -->
+    <div class="tab-content" id="tabTiming">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px;">
+            <div>
+                <h3 style="margin-bottom: 4px;">⏱️ Empirical Pilot Timing Measurements</h3>
+                <p style="color: #64748b; font-size: 0.9rem;">
+                    Live timestamp analytics tracking real rural kiosk sessions from arrival to doctor consultation. Excludes mock demo rows (<code>is_demo=true</code>).
+                </p>
+            </div>
+            <a href="{{ url_for('export_timing_csv') }}" class="btn btn-primary" style="width: auto; padding: 10px 20px;">
+                📥 Download Full Timing CSV
+            </a>
+        </div>
+
+        <div class="choice-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 24px;">
+            <div class="card" style="padding: 16px; text-align: center; background: #f8fafc;">
+                <div style="font-size: 1.6rem; font-weight: 800; color: #0284c7;">{{ timing_summary.total_records_analyzed|default(0) }}</div>
+                <div style="font-size: 0.82rem; color: #64748b;">Pilot Sessions Logged</div>
+            </div>
+            <div class="card" style="padding: 16px; text-align: center; background: #f8fafc;">
+                <div style="font-size: 1.6rem; font-weight: 800; color: #16a34a;">
+                    {% if timing_summary.mean_time_to_consultation_sec is not none %}
+                        {{ timing_summary.mean_time_to_consultation_sec }}s
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </div>
+                <div style="font-size: 0.82rem; color: #64748b;">Mean Time-to-Consultation</div>
+            </div>
+            <div class="card" style="padding: 16px; text-align: center; background: #f8fafc;">
+                <div style="font-size: 1.6rem; font-weight: 800; color: #d97706;">
+                    {% if timing_summary.mean_triage_sec is not none %}
+                        {{ timing_summary.mean_triage_sec }}s
+                    {% else %}
+                        <1s
+                    {% endif %}
+                </div>
+                <div style="font-size: 0.82rem; color: #64748b;">Avg Triage Inference</div>
+            </div>
+            <div class="card" style="padding: 16px; text-align: center; background: #f8fafc;">
+                <div style="font-size: 1.6rem; font-weight: 800; color: #9333ea;">
+                    {% if timing_summary.mean_registration_sec is not none %}
+                        {{ timing_summary.mean_registration_sec }}s
+                    {% else %}
+                        N/A
+                    {% endif %}
+                </div>
+                <div style="font-size: 0.82rem; color: #64748b;">Avg Registration Time</div>
             </div>
         </div>
 
         <div class="alert alert-info" style="font-size: 0.85rem;">
-            <strong>Decision-Support Rule:</strong> Urgent red flags (chest pain, respiratory distress, severe bleeding) trigger an automatic safety override guaranteeing urgent clinical queue priority.
+            <strong>Data Integrity Protocol:</strong> All metrics shown are computed dynamically from real database timestamps. Export script is reproducible via <code>python scripts/export_timing.py</code>.
         </div>
     </div>
 </div>

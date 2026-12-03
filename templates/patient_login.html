@@ -10,6 +10,7 @@
         </h2>
 
         <form method="POST" action="{{ url_for('patient_login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="form-group">
                 <label for="phone_number">{{ get_text('lbl_phone', current_lang) }}</label>
                 <input type="text" id="phone_number" name="phone_number" class="form-control" placeholder="10-digit mobile number" required>

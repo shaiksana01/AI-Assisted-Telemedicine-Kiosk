@@ -30,7 +30,17 @@ def predict_triage():
     if not text.strip() and not additional_chips:
         return jsonify({"success": False, "error": "Please provide symptom text or select symptoms."}), 400
 
-    prediction_result = predict_triage_priority(text, additional_chips)
+    age_group = data.get("age_group")
+    duration = data.get("symptom_duration")
+    severity = data.get("severity")
+
+    prediction_result = predict_triage_priority(
+        symptom_text=text,
+        additional_selected_symptoms=additional_chips,
+        age_group=age_group,
+        symptom_duration=duration,
+        severity=severity
+    )
     return jsonify({
         "success": True,
         "triage": prediction_result

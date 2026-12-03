@@ -13,43 +13,102 @@
     </div>
 
     <!-- Voice Input Box -->
-    <div class="card" style="background-color: #f8fafc; border: 1px dashed var(--primary); margin-bottom: 20px;">
+    <div class="card" style="background-color: #f8fafc; border: 2px dashed var(--primary); margin-bottom: 20px;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
             <div>
-                <strong style="font-size: 1.05rem;">🎙️ Voice Input (OpenAI Whisper)</strong>
-                <p style="font-size: 0.88rem; color: #64748b; margin-top: 2px;" id="voiceStatusText">
+                <strong style="font-size: 1.1rem; color: #0284c7;">🎙️ Voice Input (OpenAI Whisper + Offline Fallback)</strong>
+                <p style="font-size: 0.92rem; color: #475569; margin-top: 4px;" id="voiceStatusText">
                     Click record to speak your symptoms in {{ current_lang }}. Whisper will transcribe your voice.
                 </p>
             </div>
             <div>
-                <button type="button" class="btn btn-primary btn-sm" id="recordVoiceBtn" onclick="toggleVoiceRecording('{{ lang_code }}')" style="width: auto;">
+                <button type="button" class="btn btn-primary" id="recordVoiceBtn" onclick="toggleVoiceRecording('{{ lang_code }}')" style="width: auto; padding: 10px 20px; font-weight: 700;">
                     🎙️ Record Voice
                 </button>
             </div>
         </div>
     </div>
 
+    <!-- Transcript Confirmation Card (Shown when audio transcribed) -->
+    <div id="transcriptConfirmationCard" class="card" style="display: none; background-color: #f0fdf4; border: 2px solid #16a34a; margin-bottom: 24px;">
+        <h3 style="color: #166534; font-size: 1.2rem; margin-bottom: 8px;">
+            ✅ {{ get_text('confirm_transcript_title', current_lang)|default('Review & Confirm Your Symptoms') }}
+        </h3>
+        <p style="font-size: 0.92rem; color: #334155; margin-bottom: 12px;">
+            Please review the transcribed text below before submitting for preliminary AI triage:
+        </p>
+        <div id="confirmedTranscriptText" style="background-color: #ffffff; border: 1px solid #bbf7d0; padding: 14px; border-radius: 8px; font-size: 1.05rem; font-weight: 500; color: #0f172a; margin-bottom: 16px;">
+        </div>
+        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary" onclick="submitConfirmedTranscript()" style="background-color: #16a34a; border-color: #16a34a; width: auto; padding: 10px 24px;">
+                {{ get_text('confirm_transcript_btn', current_lang)|default('Confirm & Run AI Triage →') }}
+            </button>
+            <button type="button" class="btn btn-secondary" onclick="editTranscriptManually()" style="width: auto; padding: 10px 20px;">
+                {{ get_text('edit_transcript_btn', current_lang)|default('✏️ Edit Symptoms') }}
+            </button>
+        </div>
+    </div>
+
     <!-- Common Symptom Chips -->
-    <div style="font-size: 0.9rem; font-weight: 600; color: #334155;">{{ get_text('quick_symptoms_label', current_lang) }}</div>
+    <div style="font-size: 0.95rem; font-weight: 600; color: #334155; margin-bottom: 6px;">{{ get_text('quick_symptoms_label', current_lang) }}</div>
     <div class="chips-container">
-        <button type="button" class="chip-btn" data-val="Fever">🌡️ Fever / बुखार / ಜ್ವರ</button>
-        <button type="button" class="chip-btn" data-val="Cough">🗣️ Cough / खांसी / ಕೆಮ್ಮು</button>
-        <button type="button" class="chip-btn" data-val="Cold">🤧 Cold / सर्दी / ಶೀತ</button>
+        <button type="button" class="chip-btn" data-val="Fever">🌡️ Fever / बुखार / ಜ್ವರ / జ్వరం</button>
+        <button type="button" class="chip-btn" data-val="High Fever">🔥 High Fever / तेज बुखार</button>
+        <button type="button" class="chip-btn" data-val="Cough">🗣️ Cough / खांसी / ಕೆಮ್ಮು / దగ్గు</button>
+        <button type="button" class="chip-btn" data-val="Cold">🤧 Cold / सर्दी / ಶೀತ / జలుబు</button>
         <button type="button" class="chip-btn" data-val="Headache">🤕 Headache / सिरदर्द / ತಲೆನೋವು</button>
         <button type="button" class="chip-btn" data-val="Body Pain">💪 Body Pain / बदन दर्द</button>
         <button type="button" class="chip-btn" data-val="Vomiting">🤢 Vomiting / उल्टी / ವಾಂತಿ</button>
         <button type="button" class="chip-btn" data-val="Stomach Pain">⚡ Stomach Pain / पेट दर्द</button>
         <button type="button" class="chip-btn" data-val="Breathing Difficulty">🫁 Breathing Issue / सांस तकलीफ</button>
+        <button type="button" class="chip-btn" data-val="Chest Pain">❤️ Chest Pain / छाती दर्द</button>
     </div>
 
     <!-- Symptom Submission Form -->
-    <form method="POST" action="{{ url_for('symptoms') }}">
+    <form id="symptomForm" method="POST" action="{{ url_for('symptoms') }}" style="margin-top: 16px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" id="input_method" name="input_method" value="text">
         <div class="form-group">
-            <label for="symptom_text">{{ get_text('transcribed_heading', current_lang) }}</label>
+            <label for="symptom_text" style="font-weight: 600;">{{ get_text('transcribed_heading', current_lang) }}</label>
             <textarea id="symptom_text" name="symptom_text" class="form-control" rows="4" placeholder="{{ get_text('lbl_text_placeholder', current_lang) }}" required></textarea>
         </div>
+        <!-- Optional Patient Context for Doctor's Consultation Notes -->
+        <div style="background-color: #f8fafc; border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; margin: 18px 0;">
+            <div style="font-weight: 700; color: #1e293b; margin-bottom: 4px; font-size: 0.98rem;">
+                📋 Optional Patient Context (For Doctor's Review & Notes)
+            </div>
+            <div style="font-size: 0.82rem; color: #64748b; margin-bottom: 12px;">
+                These optional details assist the consulting physician. Triage prediction is computed from reported clinical symptoms.
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="age_group" style="font-size: 0.88rem; font-weight: 600; color: #475569;">Age Group (Optional):</label>
+                    <select id="age_group" name="age_group" class="form-control" style="padding: 8px 12px;">
+                        <option value="adult" selected>Adult (12 - 60 years)</option>
+                        <option value="child">Child / Pediatric (&lt; 12 years)</option>
+                        <option value="elderly">Elderly / Senior (&gt; 60 years)</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="symptom_duration" style="font-size: 0.88rem; font-weight: 600; color: #475569;">Duration (Optional):</label>
+                    <select id="symptom_duration" name="symptom_duration" class="form-control" style="padding: 8px 12px;">
+                        <option value="1-3 days" selected>1 - 3 Days (Recent)</option>
+                        <option value="&lt;1 day">&lt; 1 Day (Acute / Sudden)</option>
+                        <option value="&gt;3 days">&gt; 3 Days (Persistent)</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label for="severity" style="font-size: 0.88rem; font-weight: 600; color: #475569;">Self-Reported Severity (Optional):</label>
+                    <select id="severity" name="severity" class="form-control" style="padding: 8px 12px;">
+                        <option value="moderate" selected>Moderate (Manageable)</option>
+                        <option value="mild">Mild (Slight / Tolerable)</option>
+                        <option value="severe">Severe (Intense / Incapacitating)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
 
-        <button type="submit" class="btn btn-primary">
+        <button type="submit" id="btnSubmitTriage" class="btn btn-primary" style="font-size: 1.05rem; padding: 12px 28px;">
             {{ get_text('btn_submit_triage', current_lang) }}
         </button>
     </form>
@@ -58,4 +117,18 @@
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/voice.js') }}"></script>
+<script>
+    function submitConfirmedTranscript() {
+        const form = document.getElementById("symptomForm");
+        if (form) form.submit();
+    }
+
+    function editTranscriptManually() {
+        const txtArea = document.getElementById("symptom_text");
+        if (txtArea) {
+            txtArea.focus();
+            txtArea.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+    }
+</script>
 {% endblock %}

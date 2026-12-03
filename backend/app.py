@@ -27,6 +27,7 @@ def create_app(config_class=Config):
     from backend.routes.prescription_routes import prescription_bp
     from backend.routes.speech_routes import speech_bp
     from backend.routes.webrtc_routes import webrtc_bp
+    from backend.routes.appointment_routes import appointment_bp
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(patient_bp)
@@ -36,6 +37,7 @@ def create_app(config_class=Config):
     app.register_blueprint(prescription_bp)
     app.register_blueprint(speech_bp)
     app.register_blueprint(webrtc_bp)
+    app.register_blueprint(appointment_bp)
 
     @app.route("/api/health", methods=["GET"])
     def health_check():

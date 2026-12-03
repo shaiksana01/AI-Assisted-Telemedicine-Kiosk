@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Doctor Profile - AI-Assisted Telemedicine Kiosk{% endblock %}
+
+{% block content %}
+<div style="max-width: 600px; margin: 0 auto;">
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
+            <div>
+                <h2 class="hero-title" style="font-size: 1.6rem;">👨‍⚕️ Doctor Profile</h2>
+                <div style="color: #64748b; font-size: 0.88rem;">
+                    Doctor ID: <code>{{ doctor.doctor_id }}</code> &nbsp;|&nbsp; Email: <strong>{{ doctor.email }}</strong>
+                </div>
+            </div>
+            <a href="{{ url_for('doctor_dashboard') }}" class="btn btn-secondary btn-sm">← Dashboard</a>
+        </div>
+
+        <form method="POST" action="{{ url_for('doctor_profile') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div class="form-group">
+                <label for="full_name">{{ get_text('lbl_full_name', current_lang) }} *</label>
+                <input type="text" id="full_name" name="full_name" class="form-control" value="{{ doctor.full_name }}" required>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="specialization">{{ get_text('lbl_specialization', current_lang) }}</label>
+                    <input type="text" id="specialization" name="specialization" class="form-control" value="{{ doctor.specialization or 'General Medicine' }}">
+                </div>
+                <div class="form-group">
+                    <label for="license_number">{{ get_text('lbl_license_no', current_lang) }}</label>
+                    <input type="text" id="license_number" name="license_number" class="form-control" value="{{ doctor.license_number or '' }}">
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="phone_number">{{ get_text('lbl_phone', current_lang) }} *</label>
+                    <input type="text" id="phone_number" name="phone_number" class="form-control" value="{{ doctor.phone_number }}" required>
+                </div>
+                <div class="form-group">
+                    <label for="preferred_language">{{ get_text('lbl_pref_lang', current_lang) }}</label>
+                    <select id="preferred_language" name="preferred_language" class="form-control">
+                        {% for lang in available_languages %}
+                            <option value="{{ lang }}" {% if doctor.preferred_language == lang %}selected{% endif %}>{{ lang }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="new_password">Change Password (Optional)</label>
+                <input type="password" id="new_password" name="new_password" class="form-control" placeholder="Leave blank to keep existing password">
+            </div>
+
+            <button type="submit" class="btn btn-primary" style="margin-top: 8px;">
+                💾 Update Doctor Profile
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}

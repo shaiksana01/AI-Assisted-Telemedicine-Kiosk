@@ -10,20 +10,28 @@
         </h2>
 
         <form method="POST" action="{{ url_for('doctor_login') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <div class="form-group">
                 <label for="id_or_email">{{ get_text('lbl_doctor_id', current_lang) }}</label>
-                <input type="text" id="id_or_email" name="id_or_email" class="form-control" value="doctor@kiosk.in" required>
+                <input type="text" id="id_or_email" name="id_or_email" class="form-control" placeholder="doctor@kiosk.in or DOC-101" required>
             </div>
 
             <div class="form-group">
                 <label for="password">{{ get_text('lbl_password', current_lang) }}</label>
-                <input type="password" id="password" name="password" class="form-control" value="doctor123" required>
+                <input type="password" id="password" name="password" class="form-control" placeholder="Enter doctor password" required>
             </div>
 
             <button type="submit" class="btn btn-primary" style="margin-top: 8px;">
                 {{ get_text('btn_login', current_lang) }}
             </button>
         </form>
+
+        <div class="alert alert-info" style="margin-top: 16px; margin-bottom: 0; font-size: 0.85rem;">
+            <strong>Demo Doctor Account:</strong> <code>doctor@kiosk.in</code> / <code>doctor123</code>
+            <button type="button" class="btn btn-secondary btn-sm" style="margin-left: 8px; padding: 3px 10px; min-height: 28px;" onclick="fillDemoDoctor()">
+                Fill Demo
+            </button>
+        </div>
 
         <hr style="margin: 20px 0; border: 0; border-top: 1px solid var(--border-color);">
 
@@ -32,4 +40,13 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function fillDemoDoctor() {
+        document.getElementById("id_or_email").value = "doctor@kiosk.in";
+        document.getElementById("password").value = "doctor123";
+    }
+</script>
 {% endblock %}

@@ -4,6 +4,7 @@ Unit Tests for Authentication and Role-Based Security.
 
 import time
 import random
+import hashlib
 import database.database as db
 from backend.auth.auth_service import hash_password, verify_password, validate_phone_number
 
@@ -11,10 +12,17 @@ def test_password_hashing():
     pwd = "securepassword123"
     h1 = hash_password(pwd)
     h2 = hash_password(pwd)
-    assert h1 == h2
+    # Salted hashes must be distinct even for identical passwords
+    assert h1 != h2
     assert h1 != pwd
     assert verify_password(pwd, h1) is True
+    assert verify_password(pwd, h2) is True
     assert verify_password("wrongpassword", h1) is False
+
+    # Test backward compatibility with legacy SHA-256 hashes
+    legacy_sha = hashlib.sha256(pwd.encode("utf-8")).hexdigest()
+    assert verify_password(pwd, legacy_sha) is True
+    assert verify_password("wrongpassword", legacy_sha) is False
 
 def test_phone_validation():
     assert validate_phone_number("9876543210") is True

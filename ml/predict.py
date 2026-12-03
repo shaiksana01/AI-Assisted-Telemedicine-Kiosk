@@ -7,7 +7,7 @@ and generates preliminary triage predictions via the trained Random Forest model
 import os
 import re
 import joblib
-from typing import Dict, List, Tuple, Any
+from typing import Dict, List, Tuple, Any, Optional
 
 MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
 MODEL_PATH = os.path.join(MODEL_DIR, "triage_model.pkl")
@@ -186,15 +186,22 @@ def extract_symptoms_from_text(text: str) -> Tuple[Dict[str, int], List[str]]:
     return features, detected_keys
 
 
-def predict_triage_priority(symptom_text: str, additional_selected_symptoms: List[str] = None) -> Dict[str, Any]:
+def predict_triage_priority(symptom_text: str,
+                            additional_selected_symptoms: Optional[List[str]] = None,
+                            age_group: Optional[str] = None,
+                            symptom_duration: Optional[str] = None,
+                            severity: Optional[str] = None) -> Dict[str, Any]:
     """
-    Run triage prediction on patient symptoms.
-    Combines text parsing with any explicitly clicked symptom chips.
+    Run triage prediction on patient symptoms using the 16 core clinical features.
+    Optional demographic and acuity inputs (age_group, symptom_duration, severity)
+    are retained strictly as clinical context for the doctor/EHR and are NOT used
+    by the ML model to prevent label leakage.
     Returns complete structured decision-support metadata.
     """
     model_payload = load_triage_model()
     model = model_payload["model"]
     classes = model_payload["classes"]
+    expected_features = model_payload.get("feature_names", SYMPTOM_COLUMNS)
 
     # 1. Extract features from text
     features, detected_keys = extract_symptoms_from_text(symptom_text)
@@ -209,8 +216,8 @@ def predict_triage_priority(symptom_text: str, additional_selected_symptoms: Lis
 
     # Convert to feature DataFrame to preserve column names
     import pandas as pd
-    feature_vector = [features[col] for col in SYMPTOM_COLUMNS]
-    feature_df = pd.DataFrame([feature_vector], columns=SYMPTOM_COLUMNS)
+    feature_vector = [features.get(col, 0) for col in expected_features]
+    feature_df = pd.DataFrame([feature_vector], columns=expected_features)
 
     # Handle edge case when no symptoms could be mapped
     if sum(feature_vector) == 0:
@@ -219,6 +226,9 @@ def predict_triage_priority(symptom_text: str, additional_selected_symptoms: Lis
             "confidence_score": 0.85,
             "detected_symptoms": ["General Mild Discomfort (No specific severe markers detected)"],
             "detected_keys": [],
+            "age_group": age_group,
+            "symptom_duration": symptom_duration,
+            "severity": severity,
             "feature_vector": features,
             "explanation": "No specific acute or urgent clinical keywords were detected. Classified as Low Priority for general doctor review.",
             "is_emergency": False,
@@ -261,6 +271,9 @@ def predict_triage_priority(symptom_text: str, additional_selected_symptoms: Lis
         "confidence_score": round(confidence, 2),
         "detected_symptoms": human_detected,
         "detected_keys": detected_keys,
+        "age_group": age_group,
+        "symptom_duration": symptom_duration,
+        "severity": severity,
         "feature_vector": features,
         "explanation": explanation,
         "is_emergency": is_emergency,

@@ -10,6 +10,7 @@
         <p class="hero-desc">{{ get_text('hero_desc', current_lang) }}</p>
 
         <form method="POST" action="{{ url_for('set_language') }}" style="margin-top: 16px;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <label style="font-size: 0.88rem; font-weight: 600; color: #475569; display: block; margin-bottom: 6px;">
                 🌐 Select Language / भाषा / ಭಾಷೆ / భాష
             </label>

@@ -3,33 +3,50 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token }}">
     <title>{% block title %}AI-Assisted Telemedicine Kiosk{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
-<body>
+<body data-lang="{{ current_lang|default('English') }}" data-lang-code="{{ lang_code|default('en') }}">
     <header class="site-header">
         <div class="container header-inner">
             <a href="{{ url_for('index') }}" class="brand-title">
                 🏥 AI-Assisted Telemedicine Kiosk
             </a>
-            <nav class="main-nav">
-                <a href="{{ url_for('index') }}" class="{% if active_page == 'home' %}active{% endif %}">{{ get_text('nav_home', current_lang) }}</a>
-                <a href="{{ url_for('about') }}" class="{% if active_page == 'about' %}active{% endif %}">{{ get_text('nav_about', current_lang) }}</a>
-                <a href="{{ url_for('help_page') }}" class="{% if active_page == 'help' %}active{% endif %}">{{ get_text('nav_help', current_lang) }}</a>
-                
-                {% if session.get('patient_id') %}
-                    <a href="{{ url_for('patient_dashboard') }}" class="{% if active_page == 'patient_dashboard' %}active{% endif %}">{{ session.get('patient_name') }}</a>
-                    <a href="{{ url_for('health_record', patient_id=session.get('patient_id')) }}">{{ get_text('nav_ehr', current_lang) }}</a>
-                    <a href="{{ url_for('logout') }}" style="color: #dc2626;">{{ get_text('nav_logout', current_lang) }}</a>
-                {% elif session.get('doctor_id') %}
-                    <a href="{{ url_for('doctor_dashboard') }}" class="{% if active_page == 'doctor_dashboard' %}active{% endif %}">Dr. {{ session.get('doctor_name') }}</a>
-                    <a href="{{ url_for('logout') }}" style="color: #dc2626;">{{ get_text('nav_logout', current_lang) }}</a>
-                {% endif %}
-            </nav>
+            
+            <div class="header-right-tools" style="display: flex; align-items: center; gap: 14px;">
+                <!-- Persistent Listen Button (Requirement C) -->
+                <button type="button" id="btnListenScreen" class="btn btn-listen" onclick="listenToActiveScreen()" title="Read this screen aloud in your language">
+                    <span id="listenIcon">🔊</span> <span id="listenLabel">{{ get_text('btn_listen', current_lang)|default('Listen') }}</span>
+                </button>
+
+                <!-- Language Selection Link / Badge (Requirement A) -->
+                <a href="{{ url_for('select_language') }}" class="btn btn-outline-primary btn-sm lang-picker-btn" title="Choose Language / भाषा बदलें">
+                    🌐 <strong>{{ current_lang|default('English') }}</strong>
+                </a>
+
+                <nav class="main-nav">
+                    <a href="{{ url_for('index') }}" class="{% if active_page == 'home' %}active{% endif %}">{{ get_text('nav_home', current_lang) }}</a>
+                    <a href="{{ url_for('about') }}" class="{% if active_page == 'about' %}active{% endif %}">{{ get_text('nav_about', current_lang) }}</a>
+                    <a href="{{ url_for('help_page') }}" class="{% if active_page == 'help' %}active{% endif %}">{{ get_text('nav_help', current_lang) }}</a>
+                    
+                    {% if session.get('patient_id') %}
+                        <a href="{{ url_for('patient_dashboard') }}" class="{% if active_page == 'patient_dashboard' %}active{% endif %}">{{ session.get('patient_name') }}</a>
+                        <a href="{{ url_for('patient_appointments') }}" class="{% if active_page == 'patient_appointments' %}active{% endif %}">{{ get_text('nav_appointments', current_lang, 'Appointments') }}</a>
+                        <a href="{{ url_for('health_record', patient_id=session.get('patient_id')) }}">{{ get_text('nav_ehr', current_lang) }}</a>
+                        <a href="{{ url_for('patient_profile') }}" class="{% if active_page == 'patient_profile' %}active{% endif %}">{{ get_text('nav_profile', current_lang, 'Profile') }}</a>
+                        <a href="{{ url_for('logout') }}" style="color: #dc2626;">{{ get_text('nav_logout', current_lang) }}</a>
+                    {% elif session.get('doctor_id') %}
+                        <a href="{{ url_for('doctor_dashboard') }}" class="{% if active_page == 'doctor_dashboard' %}active{% endif %}">Dr. {{ session.get('doctor_name') }}</a>
+                        <a href="{{ url_for('doctor_profile') }}" class="{% if active_page == 'doctor_profile' %}active{% endif %}">{{ get_text('nav_profile', current_lang, 'Profile') }}</a>
+                        <a href="{{ url_for('logout') }}" style="color: #dc2626;">{{ get_text('nav_logout', current_lang) }}</a>
+                    {% endif %}
+                </nav>
+            </div>
         </div>
     </header>
 
-    <main class="main-content">
+    <main class="main-content" id="mainContentArea">
         <div class="container">
             {% with messages = get_flashed_messages(with_categories=true) %}
                 {% if messages %}

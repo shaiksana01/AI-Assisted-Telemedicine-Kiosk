@@ -1,18 +1,48 @@
 version: '3.8'
 
 services:
+  db:
+    image: mysql:8.0
+    container_name: telemedicine_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: telemedicine_db
+      MYSQL_USER: telemed_user
+      MYSQL_PASSWORD: telemed_secure_password_2026
+      MYSQL_ROOT_PASSWORD: root_telemed_master_pwd
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_telemed_master_pwd"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
   telemedicine-app:
     build: .
     container_name: telemedicine_kiosk
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
     ports:
-      - "8501:8501"
       - "5000:5000"
     environment:
       - FLASK_ENV=production
-      - SECRET_KEY=replace-with-production-secret-key
+      - SECRET_KEY=${SECRET_KEY:-telemedicine-prod-secret-key-2026}
+      - DATABASE_URL=mysql+pymysql://telemed_user:telemed_secure_password_2026@db:3306/telemedicine_db
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - DATABASE_URL=sqlite:///telemedicine.db
+      - STUN_SERVER=${STUN_SERVER:-stun:stun.l.google.com:19302}
+      - TURN_SERVER=${TURN_SERVER:-}
+      - TURN_USERNAME=${TURN_USERNAME:-}
+      - TURN_PASSWORD=${TURN_PASSWORD:-}
+      - CORS_ORIGINS=*
     volumes:
-      - ./telemedicine.db:/app/telemedicine.db
       - ./assets/audio_cache:/app/assets/audio_cache
-    restart: unless-stopped
+      - ./data:/app/data
+
+volumes:
+  mysql_data:

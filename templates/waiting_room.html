@@ -13,7 +13,7 @@
         </div>
         <div>
             <span style="font-size: 0.9rem; color: #64748b;">{{ get_text('waiting_status', current_lang) }}</span>
-            <span class="badge badge-{{ 'urgent' if consultation.triage_priority == 'Urgent Attention' else 'moderate' }}" style="font-size: 0.95rem; margin-left: 6px;">
+            <span id="consultationStatusBadge" class="badge badge-{{ 'low' if consultation.consultation_status == 'Completed' else ('urgent' if consultation.triage_priority == 'Urgent Attention' else 'moderate') }}" style="font-size: 0.95rem; margin-left: 6px;">
                 {{ consultation.consultation_status }}
             </span>
         </div>
@@ -69,6 +69,7 @@
         <button type="button" class="btn btn-secondary btn-sm" id="btnMuteAudio" onclick="toggleMuteAudio()">🎙️ Mute</button>
         <button type="button" class="btn btn-secondary btn-sm" id="btnMuteVideo" onclick="toggleMuteVideo()">📹 Video Off</button>
         <button type="button" class="btn btn-primary btn-sm" onclick="startPeerCall('{{ consultation.consultation_id }}', 'patient')">🔗 Join Call</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="endCall('{{ consultation.consultation_id }}', 'patient')">🔴 End Call</button>
     </div>
 </div>
 {% endif %}
@@ -87,7 +88,28 @@
 <script src="{{ url_for('static', filename='js/webrtc.js') }}"></script>
 <script>
     document.addEventListener("DOMContentLoaded", () => {
-        initWebRTC("{{ consultation.consultation_id }}", "patient", "{{ session.get('patient_name', 'Patient') }}");
+        const consultationId = "{{ consultation.consultation_id }}";
+        const hasPrescription = {{ 'true' if prescription else 'false' }};
+        if (!hasPrescription) {
+            initWebRTC(consultationId, "patient", "{{ session.get('patient_name', 'Patient') }}");
+
+            // Poll consultation status so patient sees updates automatically
+            const statusInterval = setInterval(async () => {
+                try {
+                    const res = await fetch(`/api/consultations/${consultationId}`);
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (data.success && data.consultation) {
+                        const badge = document.getElementById("consultationStatusBadge");
+                        if (badge) badge.innerText = data.consultation.consultation_status;
+                        if (data.consultation.consultation_status === "Completed") {
+                            clearInterval(statusInterval);
+                            window.location.reload();
+                        }
+                    }
+                } catch (e) {}
+            }, 5000);
+        }
     });
 </script>
 {% endblock %}

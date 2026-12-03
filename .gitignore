@@ -39,3 +39,10 @@ htmlcov/
 
 # Logs
 *.log
+
+# SQLite transient journals
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3

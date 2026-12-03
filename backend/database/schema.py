@@ -1,6 +1,7 @@
 """
 SQLAlchemy Schema Models for AI-Assisted Telemedicine Kiosk.
-Defines normalized entities for Patients, Doctors, Consultations, Triage Results, Prescriptions, and EHR.
+Defines normalized entities for Patients, Doctors, Consultations, Triage Results,
+Prescriptions, and EHR with support for SQLite (dev) and MySQL (production).
 """
 
 from datetime import datetime
@@ -26,6 +27,7 @@ class Patient(Base):
 
     consultations = relationship("Consultation", back_populates="patient")
 
+
 class Doctor(Base):
     __tablename__ = "doctors"
 
@@ -41,6 +43,7 @@ class Doctor(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     consultations = relationship("Consultation", back_populates="doctor")
+
 
 class Consultation(Base):
     __tablename__ = "consultations"
@@ -59,14 +62,25 @@ class Consultation(Base):
     doctor_observations = Column(Text, default="")
     doctor_advice = Column(Text, default="")
     follow_up_recommendation = Column(Text, default="")
-    started_at = Column(DateTime, nullable=True)
+    
+    # Precise Timing Measurement Columns (Requirement G)
+    kiosk_arrival = Column(DateTime, nullable=True)
+    registration_done = Column(DateTime, nullable=True)
+    symptoms_submitted = Column(DateTime, nullable=True)
+    triage_done = Column(DateTime, nullable=True)
+    consultation_started = Column(DateTime, nullable=True)
     completed_at = Column(DateTime, nullable=True)
+    
+    # Demo vs Real Pilot Flag (Exclude is_demo=True from pilot statistics)
+    is_demo = Column(Boolean, default=False, nullable=False)
+
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     patient = relationship("Patient", back_populates="consultations")
     doctor = relationship("Doctor", back_populates="consultations")
     prescription = relationship("Prescription", back_populates="consultation", uselist=False)
+
 
 class SymptomRecord(Base):
     __tablename__ = "symptom_records"
@@ -78,6 +92,7 @@ class SymptomRecord(Base):
     input_method = Column(String(20), default="text")
     detected_symptoms_json = Column(Text, default="[]")
     created_at = Column(DateTime, default=datetime.utcnow)
+
 
 class TriageResult(Base):
     __tablename__ = "triage_results"
@@ -93,6 +108,7 @@ class TriageResult(Base):
     is_emergency = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+
 class Prescription(Base):
     __tablename__ = "prescriptions"
 
@@ -107,6 +123,7 @@ class Prescription(Base):
     consultation = relationship("Consultation", back_populates="prescription")
     items = relationship("PrescriptionItem", back_populates="prescription", cascade="all, delete-orphan")
 
+
 class PrescriptionItem(Base):
     __tablename__ = "prescription_items"
 
@@ -119,3 +136,21 @@ class PrescriptionItem(Base):
     instructions = Column(Text, default="")
 
     prescription = relationship("Prescription", back_populates="items")
+
+
+class Appointment(Base):
+    __tablename__ = "appointments"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    appointment_id = Column(String(50), unique=True, nullable=False, index=True)
+    patient_id = Column(String(50), ForeignKey("patients.patient_id"), nullable=False, index=True)
+    doctor_id = Column(String(50), ForeignKey("doctors.doctor_id"), nullable=False, index=True)
+    appointment_date = Column(String(20), nullable=False)
+    appointment_time = Column(String(20), nullable=False)
+    consultation_mode = Column(String(30), default="Video Consultation")
+    reason = Column(Text, default="")
+    status = Column(String(30), default="Scheduled", index=True)
+    notes = Column(Text, default="")
+    consultation_id = Column(String(50), default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

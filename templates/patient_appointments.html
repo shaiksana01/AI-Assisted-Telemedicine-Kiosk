@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Book & Manage Appointments - AI-Assisted Telemedicine Kiosk{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 24px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+        <div>
+            <h2 class="hero-title" style="font-size: 1.6rem;">📅 Book & Manage Appointments</h2>
+            <p style="color: #64748b; font-size: 0.92rem; margin-top: 4px;">
+                Schedule a tele-consultation slot with a registered physician or manage existing bookings.
+            </p>
+        </div>
+        <a href="{{ url_for('patient_dashboard') }}" class="btn btn-secondary btn-sm">← Back to Dashboard</a>
+    </div>
+</div>
+
+<div class="choice-grid" style="align-items: start;">
+    <!-- Booking Form -->
+    <div class="card">
+        <h3 style="margin-bottom: 16px;">➕ Schedule New Appointment</h3>
+        <form method="POST" action="{{ url_for('patient_appointments') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div class="form-group">
+                <label for="doctor_id">Select Doctor *</label>
+                <select id="doctor_id" name="doctor_id" class="form-control" required>
+                    {% for doc in doctors %}
+                        <option value="{{ doc.doctor_id }}">
+                            Dr. {{ doc.full_name }} — {{ doc.specialization or 'General Medicine' }} ({{ doc.doctor_id }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="appointment_date">Appointment Date *</label>
+                    <input type="date" id="appointment_date" name="appointment_date" class="form-control" min="{{ today_str }}" value="{{ today_str }}" required>
+                </div>
+                <div class="form-group">
+                    <label for="appointment_time">Preferred Time Slot *</label>
+                    <select id="appointment_time" name="appointment_time" class="form-control" required>
+                        <option value="09:30 AM">09:30 AM</option>
+                        <option value="10:30 AM">10:30 AM</option>
+                        <option value="11:30 AM">11:30 AM</option>
+                        <option value="02:00 PM">02:00 PM</option>
+                        <option value="03:30 PM">03:30 PM</option>
+                        <option value="05:00 PM">05:00 PM</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="consultation_mode">Consultation Mode</label>
+                <select id="consultation_mode" name="consultation_mode" class="form-control">
+                    <option value="Video Consultation">Video Consultation (WebRTC)</option>
+                    <option value="Kiosk Assisted">Rural Kiosk Assisted Visit</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="reason">Reason / Primary Symptoms</label>
+                <textarea id="reason" name="reason" class="form-control" rows="3" placeholder="Briefly describe the reason for your visit..."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary">
+                📅 Confirm Appointment Booking
+            </button>
+        </form>
+    </div>
+
+    <!-- Appointments List -->
+    <div class="card">
+        <h3 style="margin-bottom: 16px;">📋 My Scheduled Appointments ({{ appointments|length }})</h3>
+        {% if not appointments %}
+            <div class="alert alert-info">You have no appointments booked yet.</div>
+        {% else %}
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+                {% for appt in appointments %}
+                <div style="border: 1px solid var(--border-color); border-radius: 6px; padding: 14px; background: #f8fafc;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <strong><code>{{ appt.appointment_id }}</code> — Dr. {{ appt.doctor_name }}</strong>
+                        <span class="badge badge-{{ 'low' if appt.status in ['Confirmed', 'Completed'] else ('urgent' if appt.status == 'Cancelled' else 'moderate') }}">
+                            {{ appt.status }}
+                        </span>
+                    </div>
+                    <div style="font-size: 0.88rem; color: #475569; margin-bottom: 4px;">
+                        <strong>Date & Time:</strong> {{ appt.appointment_date }} at {{ appt.appointment_time }} &nbsp;|&nbsp;
+                        <strong>Mode:</strong> {{ appt.consultation_mode }}
+                    </div>
+                    {% if appt.reason %}
+                    <div style="font-size: 0.86rem; color: #64748b; margin-bottom: 8px;">
+                        <strong>Reason:</strong> {{ appt.reason }}
+                    </div>
+                    {% endif %}
+                    {% if appt.status in ['Scheduled', 'Confirmed'] %}
+                    <form method="POST" action="{{ url_for('cancel_patient_appointment', appointment_id=appt.appointment_id) }}" style="margin-top: 8px;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-secondary btn-sm" style="color: #dc2626; border-color: #fecaca;">
+                            Cancel Appointment
+                        </button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
